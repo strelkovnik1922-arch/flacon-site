@@ -10,11 +10,15 @@
   const iv = (p) => '/' + p + (FLX.imgv ? '?v=' + FLX.imgv : '');
 
   // ---------- корзина: localStorage 'cart2' {code:{code,nm,priceCny,moq,unit,img,qty}} ----------
-  let cart = {};
+  let cart = {}, serverMinMissing = 0, orderDraft = null;
   try { cart = JSON.parse(localStorage.getItem('cart2') || '{}'); } catch { cart = {}; }
-  const save = () => localStorage.setItem('cart2', JSON.stringify(cart));
+  const save = () => { serverMinMissing = 0; localStorage.setItem('cart2', JSON.stringify(cart)); };
   const count = () => Object.keys(cart).length;
-  const totals = () => { let s = 0; for (const k in cart) s += cart[k].priceCny * cart[k].qty; return s; };
+  const MIN_ORDER_FEN = Math.max(0, Math.round((Number(FLX.minOrderCny) || 0) * 100));
+  const totalsFen = () => { let s = 0; for (const k in cart) s += Math.round(cart[k].priceCny * 100) * cart[k].qty; return s; };
+  const fmtCny = (fen) => fmtN((fen / 100).toFixed(2)).replace('.', ',');
+  const minText = (key, fen) => String(t[key] || '').replace('{amount}', fmtCny(fen));
+  const minMissing = () => Math.max(MIN_ORDER_FEN - totalsFen(), serverMinMissing);
 
   function updateBadge() {
     const el = $('#cnt-cart'); if (!el) return;
@@ -41,9 +45,11 @@
           <div class="qty"><button data-m="${k}" aria-label="−">−</button><span>${fmtN(it.qty)}</span><button data-p="${k}" aria-label="+">+</button></div></div>
           <button class="rm" data-r="${k}" aria-label="Удалить">×</button></div>`;
       }
-      html += `</div><div class="foot"><div class="total"><span>${t.cartTotal}:</span><span>${fmtN(kzt(totals()))} ₸</span></div>
+      const totalFen = totalsFen(), missing = minMissing();
+      html += `</div><div class="foot"><div class="total"><span>${t.cartTotal}:</span><span>${fmtN(kzt(totalFen / 100))} ₸<small class="totalcny">≈ ${fmtCny(totalFen)} ¥</small></span></div>
+        ${MIN_ORDER_FEN ? `<div class="minorder${missing ? ' need' : ''}">${minText('minOrder', MIN_ORDER_FEN)}${missing ? `<b>${minText('minOrderAdd', missing)}</b>` : ''}</div>` : ''}
         <div class="nodelivery">🚚 ${t.noDelivery}</div>
-        <button class="btn red big" id="go-checkout">${t.checkout}</button>
+        <button class="btn red big" id="go-checkout"${missing ? ' disabled' : ''}>${t.checkout}</button>
         <button class="btn line" id="go-search" style="width:100%;margin-top:8px;font-size:14px">${t.srcBtn}</button>
         <div style="display:flex;gap:8px;margin-top:8px">
         <button class="btn mini" id="go-continue">${t.contShop}</button>
@@ -76,6 +82,7 @@
   // ---------- заявка ----------
   async function checkout() {
     const keys = Object.keys(cart); if (!keys.length) return;
+    if (minMissing() > 0) { drawCart(); return; }
     // страховка: в корзине не должно быть позиций без выбранного цвета
     // (могло остаться со старой корзины в браузере — тогда просим выбрать)
     try {
@@ -122,9 +129,19 @@
       drawer.querySelectorAll('.way').forEach((x) => x.classList.toggle('on', x === b));
       $('#c-err').style.display = 'none';
     });
+    if (orderDraft) {
+      $('#c-name').value = orderDraft.name;
+      $('#c-phone').value = orderDraft.phone;
+      $('#c-city').value = orderDraft.city;
+      $('#c-addr').value = orderDraft.address;
+      $('#c-company').value = orderDraft.company;
+      $('#c-note').value = orderDraft.comment;
+      drawer.querySelectorAll('.way').forEach((b) => b.classList.toggle('on', b.dataset.way === orderDraft.contact));
+    }
     $('#c-send').onclick = submitOrder;
   }
   async function submitOrder() {
+    if (minMissing() > 0) { drawCart(); return; }
     const err = $('#c-err');
     const showErr = (msg, focusEl) => { err.textContent = msg; err.style.display = 'block'; if (focusEl) focusEl.focus(); };
     const name = $('#c-name').value.trim();
@@ -145,10 +162,17 @@
     try {
       const r = await fetch('/order2.php', { method: 'POST', headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ name, phone, note, items, contact, city, address, rate: FLX.rate, uplift: UPLIFT }) });
-      if (!r.ok) throw new Error('http ' + r.status);
       let data = {}; try { data = await r.json(); } catch {}
+      if (r.status === 422 && data.error === 'min_order') {
+        orderDraft = { name, phone, contact, city, address, company: $('#c-company').value, comment: $('#c-note').value };
+        serverMinMissing = Math.max(0, Math.round((Number(data.missingCny) || 0) * 100)) || Math.max(1, MIN_ORDER_FEN - totalsFen());
+        drawCart();
+        return;
+      }
+      if (!r.ok) throw new Error('http ' + r.status);
       const orderNo = data.order || null;          // номер заказа из МойСклада (решение CEO)
       const botName = (FLX.cfg && FLX.cfg.bot) || 'FlaconKZ_Opt_bot';
+      orderDraft = null;
       cart = {}; save(); updateBadge();
       const watch = orderNo
         ? `<a class="btn tg big" href="https://t.me/${botName}?start=order_${orderNo}" target="_blank" rel="noopener" style="margin-bottom:10px">${t.sentWatch}</a>` : '';

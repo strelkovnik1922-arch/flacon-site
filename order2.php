@@ -71,6 +71,13 @@ $resp = curl_exec($ch);
 $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
 curl_close($ch);
 
+if ($code === 400 || $code === 422) {
+  http_response_code($code);
+  $j = json_decode($resp, true);
+  echo json_encode(is_array($j) ? $j : ['ok' => false, 'error' => 'invalid'], JSON_UNESCAPED_UNICODE);
+  exit;
+}
+
 if ($code === 200) {
   // прокидываем ответ бота как есть — там номер заказа МойСклада для показа клиенту
   $j = json_decode($resp, true);
