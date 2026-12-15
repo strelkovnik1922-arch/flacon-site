@@ -16,8 +16,7 @@
   const count = () => Object.keys(cart).length;
   const MIN_ORDER_FEN = Math.max(0, Math.round((Number(FLX.minOrderCny) || 0) * 100));
   const totalsFen = () => { let s = 0; for (const k in cart) s += Math.round(cart[k].priceCny * 100) * cart[k].qty; return s; };
-  const fmtCny = (fen) => fmtN((fen / 100).toFixed(2)).replace('.', ',');
-  const minText = (key, fen) => String(t[key] || '').replace('{amount}', fmtCny(fen));
+  const minText = (key, fen) => String(t[key] || '').replace('{amount}', fmtN(kzt(fen / 100)));
   const minMissing = () => Math.max(MIN_ORDER_FEN - totalsFen(), serverMinMissing);
 
   function updateBadge() {
@@ -46,7 +45,7 @@
           <button class="rm" data-r="${k}" aria-label="Удалить">×</button></div>`;
       }
       const totalFen = totalsFen(), missing = minMissing();
-      html += `</div><div class="foot"><div class="total"><span>${t.cartTotal}:</span><span>${fmtN(kzt(totalFen / 100))} ₸<small class="totalcny">≈ ${fmtCny(totalFen)} ¥</small></span></div>
+      html += `</div><div class="foot"><div class="total"><span>${t.cartTotal}:</span><span>${fmtN(kzt(totalFen / 100))} ₸</span></div>
         ${MIN_ORDER_FEN ? `<div class="minorder${missing ? ' need' : ''}">${minText('minOrder', MIN_ORDER_FEN)}${missing ? `<b>${minText('minOrderAdd', missing)}</b>` : ''}</div>` : ''}
         <div class="nodelivery">🚚 ${t.noDelivery}</div>
         <button class="btn red big" id="go-checkout"${missing ? ' disabled' : ''}>${t.checkout}</button>
