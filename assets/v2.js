@@ -391,7 +391,7 @@
           <h3>${p.name}</h3>
           <p class="skuline">${t.sku}: <b>${p.code}</b> · <span class="st">🏭 ${t.statusOrder}</span></p>
           ${p.motif ? `<p class="motif">${p.motif}</p>` : ''}
-          <p class="bigpr">${p.multi ? t.priceFrom + ' ' : ''}<b>${priceK} ₸</b> <span>/ ${unit}</span></p>
+          <p class="bigpr">${!(parseFloat(p.priceCny) > 0) ? `<b>${t.onRequest}</b>` : `${p.multi ? t.priceFrom + ' ' : ''}<b>${priceK} ₸</b> <span>/ ${unit}</span>`}</p>
           ${(p.colors || []).length ? `<div class="variants"><span class="vlabel">${t.color}: <b class="pm-vname vreq">${t.chooseColor}</b></span>
             <div class="swatches">${p.colors.map((c) => { const hx = cHex(c.color); return `<button class="sw${/^#(f|e[ef])/i.test(hx) ? ' lt' : ''}" data-sku="${c.sku}" data-color="${c.color}" data-img="${c.img || ''}" style="--c:${hx}" title="${c.color}"></button>`; }).join('')}</div></div>` : ''}
           <table class="specs pmspecs"><tbody>${specs.map(([k, v]) => `<tr><th>${k}</th><td>${v}</td></tr>`).join('')}</tbody></table>
