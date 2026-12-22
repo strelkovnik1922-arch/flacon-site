@@ -16,8 +16,10 @@
   const count = () => Object.keys(cart).length;
   const MIN_ORDER_FEN = Math.max(0, Math.round((Number(FLX.minOrderCny) || 0) * 100));
   const totalsFen = () => { let s = 0; for (const k in cart) s += Math.round(cart[k].priceCny * 100) * cart[k].qty; return s; };
+  // «цена по запросу» (priceCny 0) — это лид, а не закупка: мин. заказ такую корзину НЕ блокирует (CEO 22.12)
+  const hasOnRequest = () => Object.keys(cart).some((k) => !(parseFloat(cart[k].priceCny) > 0));
   const minText = (key, fen) => String(t[key] || '').replace('{amount}', fmtN(kzt(fen / 100)));
-  const minMissing = () => Math.max(MIN_ORDER_FEN - totalsFen(), serverMinMissing);
+  const minMissing = () => hasOnRequest() ? 0 : Math.max(MIN_ORDER_FEN - totalsFen(), serverMinMissing);
 
   function updateBadge() {
     const el = $('#cnt-cart'); if (!el) return;
@@ -40,12 +42,12 @@
       for (const k of keys) {
         const it = cart[k];
         html += `<div class="ci"><img src="${it.img}" alt="">
-          <div class="inf"><b>${it.code}</b>${fmtN(kzt(it.priceCny))} ₸ × ${fmtN(it.qty)} = ${fmtN(kzt(it.priceCny * it.qty))} ₸
+          <div class="inf"><b>${it.code}</b>${parseFloat(it.priceCny) > 0 ? `${fmtN(kzt(it.priceCny))} ₸ × ${fmtN(it.qty)} = ${fmtN(kzt(it.priceCny * it.qty))} ₸` : `${t.onRequest} · × ${fmtN(it.qty)}`}
           <div class="qty"><button data-m="${k}" aria-label="−">−</button><span>${fmtN(it.qty)}</span><button data-p="${k}" aria-label="+">+</button></div></div>
           <button class="rm" data-r="${k}" aria-label="Удалить">×</button></div>`;
       }
       const totalFen = totalsFen(), missing = minMissing();
-      html += `</div><div class="foot"><div class="total"><span>${t.cartTotal}:</span><span>${fmtN(kzt(totalFen / 100))} ₸</span></div>
+      html += `</div><div class="foot"><div class="total"><span>${t.cartTotal}:</span><span>${totalFen > 0 ? fmtN(kzt(totalFen / 100)) + ' ₸' : (hasOnRequest() ? t.onRequest : '0 ₸')}</span></div>
         ${MIN_ORDER_FEN ? `<div class="minorder${missing ? ' need' : ''}">${minText('minOrder', MIN_ORDER_FEN)}${missing ? `<b>${minText('minOrderAdd', missing)}</b>` : ''}</div>` : ''}
         <div class="nodelivery">🚚 ${t.noDelivery}</div>
         <button class="btn red big" id="go-checkout"${missing ? ' disabled' : ''}>${t.checkout}</button>
